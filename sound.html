@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>全語音學期評語工具</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={darkMode:'media',theme:{extend:{fontFamily:{sans:['Geist','"Noto Sans TC"','system-ui','sans-serif']}}}}</script>
+<style>
+:root{color-scheme:light dark;--bg:#e9eaec;--panel:#fff;--soft:#f3f4f5;--ink:#111214;--mute:#5b5f66;--line:#d4d6da;--acc:#ff4f00;--ok:#111214}
+@media (prefers-color-scheme:dark){:root{--bg:#141517;--panel:#1c1d20;--soft:#24262a;--ink:#ececec;--mute:#9ca0a8;--line:#30333a;--ok:#ececec}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Geist,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.btn,body .btn{display:inline-flex;align-items:center;justify-content:center;gap:.4em;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:500;font-size:15px;cursor:pointer}
+.btn:hover{border-color:var(--ink)}.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.btn.dark{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.lbl{font-size:13px;color:var(--mute);font-weight:500}
+body textarea,body input:not([type=checkbox]):not([type=radio]):not([type=range]),body select{font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+body textarea{resize:vertical;line-height:1.75}
+dialog{border:0;border-radius:18px;padding:0;background:var(--panel);color:var(--ink);width:min(720px,94vw);max-height:90vh}
+dialog::backdrop{background:#0009}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px clamp(16px,3vw,32px);background:#111214;color:#fff;border-bottom:1px solid #2a2c30}
+.top h1{margin:0;font-size:18px;font-weight:600;letter-spacing:.02em}
+.top .btn{background:#1d1f23;border-color:#34373d;color:#fff;min-height:40px}
+</style>
+<header class="top">
+  <h1>全語音學期評語工具</h1>
+  <nav class="flex flex-wrap gap-2">
+    <button class="btn" id="bRoster">名單管理</button>
+    <button class="btn" id="bSettings">AI 設定</button>
+    <button class="btn" id="bExport">匯出／備份</button>
+  </nav>
+</header>
+
+<style>
+.inst{background:#111214;color:#f2f2f2;padding:clamp(18px,3vw,32px) clamp(16px,3vw,32px) 28px}
+.mic{width:104px;height:104px;border-radius:50%;border:2px solid #3a3d43;background:#1d1f23;color:#fff;display:grid;place-items:center;cursor:pointer;flex:none;position:relative}
+.mic svg{width:40px;height:40px}
+.mic.on{background:var(--acc);border-color:var(--acc)}
+.mic.on::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:2px solid var(--acc);animation:pulse 1.6s ease-out infinite}
+.mic.speak{background:#3a3d43;border-color:#8a8e96}
+.mic.speak::after{display:none}
+@keyframes pulse{from{opacity:.8;transform:scale(.92)}to{opacity:0;transform:scale(1.18)}}
+.who{font-size:clamp(32px,6vw,52px);line-height:1.05;font-weight:600;margin:4px 0 6px}
+.who small{font-size:.5em;color:#9ca0a8;font-weight:500;margin-left:.3em}
+.heard{min-height:1.6em;color:#c9ccd1;font-size:17px}
+.heard b{color:var(--acc);font-weight:500}
+.scale{list-style:none;margin:26px 0 0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:2px solid #3a3d43;position:relative}
+.scale li{position:relative;padding-top:12px;font-size:13px;color:#8a8e96;text-align:center;line-height:1.3}
+.scale li::before{content:"";position:absolute;top:-2px;left:50%;width:2px;height:10px;background:#3a3d43}
+.scale li.on{color:#fff;font-weight:600}
+.scale li.on::before{background:var(--acc);height:14px;width:4px;margin-left:-1px;top:-8px}
+.scale li.on::after{content:"";position:absolute;top:-22px;left:50%;margin-left:-7px;border:7px solid transparent;border-top-color:var(--acc)}
+@media(max-width:600px){.scale li{font-size:11px}.mic{width:84px;height:84px}}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:4px 10px;border-radius:99px;background:#1d1f23;color:#c9ccd1;border:1px solid #34373d}
+.dot{width:8px;height:8px;border-radius:50%;background:#5b5f66}.dot.on{background:var(--acc)}
+</style>
+<section class="inst">
+  <div class="mx-auto max-w-[1240px]">
+    <div class="flex items-center gap-5 sm:gap-8">
+      <button class="mic" id="mic" aria-label="開啟或關閉麥克風（空白鍵）" title="開啟或關閉麥克風（空白鍵）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
+      <div class="flex-1">
+        <div class="flex flex-wrap gap-2 items-center">
+          <span class="pill"><span class="dot" id="micDot"></span><span id="micTxt">麥克風關閉</span></span>
+          <span class="pill" id="stateTxt">待機</span>
+          <span class="pill" id="aiTxt">AI：未設定</span>
+        </div>
+        <div class="who" id="who">尚未選擇學生</div>
+        <div class="heard" id="heard">按下麥克風（或空白鍵）開始，再說「三號」選擇學生。</div>
+      </div>
+    </div>
+    <ol class="scale" id="fsm"></ol>
+    <p id="unsup" class="hidden mt-5 text-[15px] text-[#ffb08a]">這個瀏覽器不支援語音辨識，請改用電腦版 Chrome 或 Edge。下方所有按鈕與文字框仍可手動操作。</p>
+  </div>
+</section>
+
+<style>
+.row{width:100%;display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 10px;border-radius:10px;border:1px solid transparent;background:none;color:var(--ink);text-align:left;cursor:pointer}
+.row:hover{background:var(--soft)}
+.row.on{border-color:var(--ink);background:var(--soft)}
+.seat{width:34px;height:34px;flex:none;border-radius:8px;display:grid;place-items:center;font-weight:600;font-size:15px;background:var(--soft);border:1px solid var(--line)}
+.row.on .seat{background:var(--acc);border-color:var(--acc);color:#fff}
+.nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mute);flex:none}
+.st-draft{border-color:var(--ink);color:var(--ink)}
+.st-done{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.bar{height:6px;border-radius:9px;background:var(--soft);overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);width:0}
+</style>
+<main class="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8 py-6 grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
+  <aside class="card p-4 self-start lg:sticky lg:top-4">
+    <div class="flex items-baseline justify-between"><h2 class="text-lg font-semibold m-0">班級名單</h2><span class="lbl" id="prog">0 / 0 完成</span></div>
+    <div class="bar my-3"><i id="progBar"></i></div>
+    <ul id="list" class="list-none m-0 p-0 grid gap-1 max-h-[42vh] lg:max-h-[62vh] overflow-y-auto"></ul>
+    <div id="empty" class="hidden text-[15px] text-[color:var(--mute)]">
+      <p class="mt-1">還沒有名單。先建立座號與姓名對照，之後只要喊座號就能切換學生。</p>
+      <div class="flex flex-wrap gap-2"><button class="btn pri" id="bRoster2">建立名單</button><button class="btn" id="bDemo">載入示範名單</button></div>
+    </div>
+  </aside>
+
+  <section class="grid gap-5">
+    <div class="card p-4 sm:p-6">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div><div class="lbl">目前學生</div><h2 class="text-[28px] leading-tight font-semibold m-0" id="wTitle">—</h2></div>
+        <label class="block w-full sm:w-auto"><span class="lbl">評語語氣</span>
+          <select id="toneSel" class="mt-1 sm:w-48"></select></label>
+      </div>
+      <div class="grid gap-4 md:grid-cols-2 mt-5">
+        <label class="block"><span class="lbl">原始口述逐字稿</span>
+          <textarea id="draft" rows="9" class="mt-1" placeholder="說「開始錄音」後直接口述，辨識結果會寫在這裡。也可以直接打字修改。"></textarea></label>
+        <label class="block"><span class="lbl">AI 潤飾定稿</span>
+          <textarea id="final" rows="9" class="mt-1" placeholder="說「結束錄音」或「幫我潤飾」後，AI 會在這裡寫出評語。"></textarea></label>
+      </div>
+      <div class="flex flex-wrap gap-2 mt-4" id="acts">
+        <button class="btn pri" id="aStart">開始錄音</button>
+        <button class="btn" id="aPolish">結束並潤飾</button>
+        <button class="btn" id="aRead">朗讀定稿</button>
+        <button class="btn" id="aReset">整篇重寫</button>
+        <button class="btn dark" id="aSave">確認存檔，下一位</button>
+      </div>
+      <div class="flex flex-wrap gap-2 mt-3 items-center">
+        <span class="lbl mr-1">微調：</span>
+        <div id="chips" class="flex flex-wrap gap-2"></div>
+      </div>
+    </div>
+
+    <div class="grid gap-5 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div class="card p-4 sm:p-6">
+        <h3 class="text-lg font-semibold m-0 mb-3">語音指令</h3>
+        <div id="cmds" class="grid gap-3"></div>
+      </div>
+      <div class="card p-4 sm:p-6">
+        <h3 class="text-lg font-semibold m-0 mb-3">辨識紀錄</h3>
+        <ul id="log" class="list-none m-0 p-0 grid gap-2 text-[15px]"><li class="text-[color:var(--mute)]">尚無紀錄</li></ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- 名單管理 -->
+<dialog id="dRoster">
+  <div class="p-5 sm:p-6 grid gap-4">
+    <div class="flex justify-between items-center"><h2 class="text-xl font-semibold m-0">班級名單管理</h2><button class="btn" data-close>關閉</button></div>
+    <div class="grid gap-2">
+      <span class="lbl">批次貼上（每行「座號, 姓名」，可直接從 Excel 複製兩欄貼上）</span>
+      <textarea id="paste" rows="4" placeholder="1, 王小明&#10;2, 林怡君&#10;3, 陳柏翰"></textarea>
+      <div class="flex flex-wrap gap-2 items-center">
+        <button class="btn" id="rParse">加入下方清單</button>
+        <label class="btn cursor-pointer">匯入 CSV／Excel 檔<input type="file" id="rFile" accept=".csv,.txt,.xlsx,.xls" class="hidden"></label>
+        <label class="flex items-center gap-2 text-[15px]"><input type="checkbox" id="rReplace" class="w-5 h-5"> 清空後再加入</label>
+      </div>
+    </div>
+    <div class="grid gap-2">
+      <div class="flex justify-between items-center"><span class="lbl">逐筆編輯（<span id="rCount">0</span> 人）</span><button class="btn" id="rAdd">新增一列</button></div>
+      <div id="rRows" class="grid gap-2 max-h-[38vh] overflow-y-auto pr-1"></div>
+    </div>
+    <p class="lbl m-0">儲存時以座號對照：同座號的口述稿與評語會保留。</p>
+    <div class="flex justify-end gap-2"><button class="btn" data-close>取消</button><button class="btn pri" id="rSave">儲存名單</button></div>
+  </div>
+</dialog>
+
+<!-- AI 設定 -->
+<dialog id="dSettings">
+  <div class="p-5 sm:p-6 grid gap-4">
+    <div class="flex justify-between items-center"><h2 class="text-xl font-semibold m-0">AI 潤飾設定（自備金鑰）</h2><button class="btn" data-close>關閉</button></div>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <label><span class="lbl">AI 服務</span><select id="sProv" class="mt-1"></select></label>
+      <label><span class="lbl">模型名稱</span><input id="sModel" class="mt-1" autocomplete="off"></label>
+      <label><span class="lbl">API 金鑰</span><input id="sKey" type="password" class="mt-1" autocomplete="off" placeholder="貼上金鑰後按加密儲存"></label>
+      <label><span class="lbl">解鎖密語（用來加密金鑰）</span><input id="sPass" type="password" class="mt-1" autocomplete="off"></label>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button class="btn pri" id="sSaveKey">加密儲存金鑰</button>
+      <button class="btn" id="sUnlock">解鎖已存金鑰</button>
+      <button class="btn" id="sClear">清除所有金鑰</button>
+    </div>
+    <div id="sStatus" class="text-[15px] grid gap-1"></div>
+    <p class="lbl m-0">金鑰以 PBKDF2 衍生密鑰、AES-GCM 加密後存在這台電腦的瀏覽器。每次開啟頁面輸入一次密語解鎖即可；請求直接送往該 AI 服務的官方網址。</p>
+    <hr class="border-[color:var(--line)]">
+    <div class="grid gap-3 sm:grid-cols-2">
+      <label><span class="lbl">評語字數</span><select id="sLen" class="mt-1">
+        <option value="50 到 80">約 50–80 字</option><option value="80 到 120">約 80–120 字</option><option value="120 到 180">約 120–180 字</option></select></label>
+      <label><span class="lbl">語音播報速度</span><input id="sRate" type="range" min="0.8" max="1.6" step="0.1" class="mt-3 p-0"></label>
+    </div>
+    <label class="flex items-center gap-2 text-[15px]"><input type="checkbox" id="sName" class="w-5 h-5"> 把學生姓名送給 AI，寫進評語（預設不送，以「該生」書寫）</label>
+    <label class="flex items-center gap-2 text-[15px]"><input type="checkbox" id="sAuto" class="w-5 h-5"> 潤飾完成後自動朗讀評語</label>
+    <label><span class="lbl">補充寫作要求（選填，會附加在每次潤飾指令中）</span>
+      <textarea id="sExtra" rows="2" class="mt-1" placeholder="例如：結尾加一句對下學期的期許"></textarea></label>
+  </div>
+</dialog>
+
+<!-- 匯出 -->
+<dialog id="dExport">
+  <div class="p-5 sm:p-6 grid gap-5">
+    <div class="flex justify-between items-center"><h2 class="text-xl font-semibold m-0">匯出與備份</h2><button class="btn" data-close>關閉</button></div>
+    <div class="grid gap-2"><span class="lbl">檔案匯出</span>
+      <div class="flex flex-wrap gap-2"><button class="btn" id="eCsv">匯出 CSV 檔</button><button class="btn" id="eXlsx">匯出 Excel (.xlsx)</button></div>
+      <p class="lbl m-0">CSV 欄位：座號、姓名、狀態、定稿評語、原始逐字稿。Excel 分成「學期評語總表」與「原始口述備查」兩張工作表。</p>
+    </div>
+    <div class="grid gap-2"><span class="lbl">一鍵複製文字（貼入校務行政系統）</span>
+      <div class="flex flex-wrap gap-4 text-[15px]">
+        <label class="flex items-center gap-2"><input type="radio" name="cp" value="only" checked class="w-5 h-5"> 僅評語（依座號，一行一位）</label>
+        <label class="flex items-center gap-2"><input type="radio" name="cp" value="full" class="w-5 h-5"> 座號＋姓名＋評語</label>
+      </div>
+      <div><button class="btn pri" id="eCopy">一鍵複製</button></div>
+      <p class="lbl m-0">未完成的學生保留空行，貼上時座號不會錯位。</p>
+    </div>
+    <div class="grid gap-2"><span class="lbl">JSON 專案備份</span>
+      <div class="flex flex-wrap gap-2"><button class="btn" id="eJson">匯出 JSON 備份</button>
+        <label class="btn cursor-pointer">匯入 JSON 還原<input type="file" id="eJsonIn" accept=".json,application/json" class="hidden"></label></div>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast" class="fixed left-1/2 bottom-6 -translate-x-1/2 z-50 hidden max-w-[92vw] rounded-xl bg-[#111214] text-white px-5 py-3 text-[15px] shadow-lg"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- 常數 ---------- */
+const STATES={IDLE:'待機',LISTENING_STUDENT:'聆聽座號',CONFIRMING_STUDENT:'確認學生',RECORDING_DICTATION:'口述錄音中',GENERATING_COMMENT:'AI 潤飾中',REVIEWING_COMMENT:'審核評語',SAVING_NEXT:'存檔切換'};
+const STATUS={pending:'未開始',draft:'草稿',done:'已完成'};
+const TONES={'鼓勵正向':'以肯定與鼓勵為主，具體點出優點與進步，語氣溫暖正向','委婉建議':'先肯定優點，再以委婉、具建設性的方式指出可加強之處並給具體建議','正式簡潔':'語氣正式、精簡扼要、條理清楚，適合正式成績通知單'};
+const PROVIDERS={openai:{label:'OpenAI',model:'gpt-4.1-mini'},gemini:{label:'Google Gemini',model:'gemini-2.5-flash'},claude:{label:'Anthropic Claude',model:'claude-haiku-5-5'}};
+const REFINES=['再精簡一點','語氣更溫暖','再溫和一點','再正式一點','多寫一點細節'];
+const CMDS=[
+  ['選擇學生','「三號」「跳到十五號」「下一位」「上一位」'],
+  ['開始口述','「開始錄音」或「開始記錄」'],
+  ['口述中','直接說內容；「刪除上一句」撤回一句'],
+  ['送出潤飾','「結束錄音」或「幫我潤飾」'],
+  ['調整評語','「再精簡一點」「語氣更溫暖」「繼續錄音」補充'],
+  ['確認','「朗讀」聽一遍，「確認存檔」儲存並跳下一位'],
+  ['整篇重寫','「整篇重寫」「全部重來」「清除重錄」'],
+  ['其他','「語氣委婉建議」切換風格；「停止聆聽」關麥克風'],
+];
+
+const RESET_RE=/(整篇重寫|整篇重來|整篇重|重新這一段|全部重來|清除重錄)/;
+const NEXT_RE=/^(下一位|下一個|下一號|下一位同學|下一個同學|下一味)$/;
+const PREV_RE=/^(上一位|上一個|上一號|上一位同學|上一個同學)$/;
+const START_RE=/^開始(錄音|記錄|紀錄)/;
+const END_RE=/(結束錄音|停止錄音|錄音結束|結束記錄|結束紀錄|幫我潤飾|開始潤飾)$/;
+const POLISH_RE=/^(幫我潤飾|潤飾|開始潤飾|重新潤飾|再潤飾一次|AI潤飾)$/;
+const SAVE_RE=/^(確認存檔|存檔|確認儲存|儲存|確定存檔)$/;
+const SAVE_TAIL=/確認存檔$/;
+const READ_RE=/^(朗讀|朗讀評語|唸一遍|念一遍|唸出來|念出來|讀一遍|讀給我聽)$/;
+const CONT_RE=/^(繼續錄音|繼續口述|繼續記錄|補充|我要補充)$/;
+const UNDO_RE=/^(刪除上一句|刪掉上一句|撤銷上一句|上一句刪掉|收回上一句)$/;
+const MICOFF_RE=/^(停止聆聽|暫停聆聽|關閉麥克風|休息一下)$/;
+const TONE_RE=/^(?:語氣|切換|切換語氣|改成|風格|換成)(?:為|到|成)?(鼓勵正向|委婉建議|正式簡潔)$/;
+const REFINE_RE=/^(再|語氣|改得|改成|寫得|幫我改|字數|多寫|少寫|加上|刪掉|不要)/;
+
+/* ---------- 狀態 ---------- */
+const S={seatMap:{},current:null,fsm:'IDLE'};
+const settings={provider:'openai',models:{openai:PROVIDERS.openai.model,gemini:PROVIDERS.gemini.model,claude:PROVIDERS.claude.model},tone:'鼓勵正向',len:'80 到 120',useName:false,autoRead:true,extra:'',rate:1.1};
+const keys={};
+const undo={};
+let micOn=false,speaking=false,recActive=false,rec=null,job=null,speakSeq=0,wake=null;
+
+/* ---------- IndexedDB ---------- */
+const idb={db:null,
+  open(){return new Promise(res=>{try{const r=indexedDB.open('voice-semester-comments',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{this.db=r.result;res()};r.onerror=()=>res()}catch(e){res()}})},
+  get(k){return new Promise(res=>{if(!this.db)return res(null);try{const q=this.db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch(e){res(null)}})},
+  set(k,v){return new Promise(res=>{if(!this.db)return res();try{const tx=this.db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=res;tx.onerror=res}catch(e){res()}})}
+};
+let saveT;
+const snapshot=()=>JSON.parse(JSON.stringify({seatMap:S.seatMap,current:S.current}));
+function persist(){clearTimeout(saveT);saveT=setTimeout(()=>idb.set('state',snapshot()),200)}
+function persistNow(){clearTimeout(saveT);return idb.set('state',snapshot())}
+const saveSettings=()=>idb.set('settings',JSON.parse(JSON.stringify(settings)));
+
+/* ---------- 名單工具 ---------- */
+const seats=()=>Object.keys(S.seatMap).map(Number).sort((a,b)=>a-b);
+const cur=()=>S.current!=null?S.seatMap[S.current]||null:null;
+function touch(r){if(r.status!=='done')r.status=(r.draft.trim()||r.finalComment.trim())?'draft':'pending'}
+const CN={'零':0,'〇':0,'一':1,'二':2,'兩':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+function cnNum(s){
+  if(/^\d+$/.test(s))return parseInt(s,10);
+  if(s.includes('百')){const [h,rest]=s.split('百');return (CN[h]??1)*100+(rest?cnNum(rest.replace(/^零/,''))||0:0)}
+  if(s.includes('十')){const [a,b]=s.split('十');const t=a?CN[a]:1,o=b?CN[b]:0;return (t==null||o==null)?null:t*10+o}
+  let n='';for(const c of s){if(CN[c]==null)return null;n+=CN[c]}return n?parseInt(n,10):null;
+}
+function parseSeat(t){
+  const m=t.match(/^(?:跳到|跳至|切換到|切換至|切到|換到|到|選|找|叫)?(?:座號)?(\d{1,3}|[零〇一二兩三四五六七八九十百]{1,4})(?:號|号)(?:同學)?$/)||t.match(/^座號(\d{1,3}|[零〇一二兩三四五六七八九十百]{1,4})$/);
+  return m?cnNum(m[1]):null;
+}
+const norm=s=>String(s).replace(/[\s，。,.！!？?、：:；;「」"'～~]/g,'').replace(/^(請|幫我(?=跳|切))/,'').replace(/(吧|了|喔|哦)$/,'');
+
+/* ---------- 語音合成（播報時暫停辨識） ---------- */
+let voice=null;
+function pickVoice(){const v=speechSynthesis.getVoices();voice=v.find(x=>/zh[-_]TW/i.test(x.lang))||v.find(x=>/zh[-_](HK|Hant)/i.test(x.lang))||v.find(x=>/^zh/i.test(x.lang))||null}
+if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+function speak(text,after){
+  const id=++speakSeq;
+  if(!('speechSynthesis' in window)){after&&after();return}
+  speechSynthesis.cancel();
+  speaking=true;stopRec();render();
+  const parts=String(text).split(/(?<=[。！？；])/).map(s=>s.trim()).filter(Boolean);
+  let done=false;
+  const fin=()=>{if(done||id!==speakSeq)return;done=true;speaking=false;render();after&&after();if(micOn)setTimeout(startRec,250)};
+  parts.forEach((p,i)=>{const u=new SpeechSynthesisUtterance(p);u.lang='zh-TW';if(voice)u.voice=voice;u.rate=settings.rate;
+    if(i===parts.length-1){u.onend=fin;u.onerror=fin}speechSynthesis.speak(u)});
+  if(!parts.length)fin();
+  setTimeout(fin,3000+String(text).length*450/settings.rate);
+}
+let actx=null;
+function beep(f=880,ms=120){try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.value=.08;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+ms/1000)}catch(e){}}
+
+/* ---------- 語音辨識 ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR){
+  rec=new SR();rec.lang='zh-TW';rec.continuous=true;rec.interimResults=true;
+  rec.onstart=()=>{recActive=true;render()};
+  rec.onresult=e=>{
+    if(speaking)return;
+    let interim='';
+    for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)handle(r[0].transcript);else interim+=r[0].transcript}
+    setHeard(interim,true);
+  };
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){micOn=false;toast('麥克風權限被拒絕，請在網址列左側允許使用麥克風');render()}};
+  rec.onend=()=>{recActive=false;render();if(micOn&&!speaking)setTimeout(startRec,200)};
+}else $('#unsup').classList.remove('hidden');
+function startRec(){if(!rec||!micOn||speaking||recActive)return;try{rec.start()}catch(e){}}
+function stopRec(){if(rec&&recActive){try{rec.abort()}catch(e){}}}
+
+async function micToggle(force){
+  if(!SR){toast('此瀏覽器不支援語音辨識，請使用 Chrome 或 Edge');return}
+  const on=force??!micOn;
+  if(on===micOn)return;
+  micOn=on;
+  if(on){
+    try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
+    const r=cur();
+    if(!r){setState('LISTENING_STUDENT');speak(seats().length?'語音已啟動，請說座號':'語音已啟動。請先建立班級名單')}
+    else{if(S.fsm==='IDLE'||S.fsm==='LISTENING_STUDENT')setState('CONFIRMING_STUDENT');speak(`語音已啟動，目前是 ${r.seatNo} 號 ${r.name}`)}
+  }else{
+    stopRec();try{wake&&wake.release()}catch(e){}wake=null;
+    if(['RECORDING_DICTATION','LISTENING_STUDENT'].includes(S.fsm))setState('IDLE');
+    setHeard('');render();
+  }
+}
+
+/* ---------- 指令解析（FSM） ---------- */
+function handle(raw){
+  const t=norm(raw);if(!t)return;
+  const st=S.fsm;
+  if(['RECORDING_DICTATION','GENERATING_COMMENT','REVIEWING_COMMENT'].includes(st)&&RESET_RE.test(t)){log('指令',raw);return doReset()}
+  if(MICOFF_RE.test(t)){log('指令',raw);speak('已停止聆聽',()=>micToggle(false));return}
+  const seat=parseSeat(t);
+  if(seat!=null){log('指令',raw);return selectSeat(seat)}
+  if(NEXT_RE.test(t)){log('指令',raw);return step(1)}
+  if(PREV_RE.test(t)){log('指令',raw);return step(-1)}
+  const tm=t.match(TONE_RE);
+  if(tm){log('指令',raw);setTone(tm[1]);speak('語氣已切換為'+tm[1]);return}
+
+  if(st==='RECORDING_DICTATION'){
+    if(UNDO_RE.test(t)){log('指令',raw);return undoSeg()}
+    if(SAVE_RE.test(t)){log('指令',raw);return saveNext()}
+    const end=t.match(END_RE);
+    if(end){const rest=t.slice(0,-end[0].length);if(rest)appendDraft(rest);log('指令',raw);return polish()}
+    if(SAVE_TAIL.test(t)){const rest=t.replace(SAVE_TAIL,'');if(rest)appendDraft(rest);log('指令',raw);return saveNext()}
+    log('口述',raw);return appendDraft(raw.trim());
+  }
+  if(START_RE.test(t)&&['IDLE','CONFIRMING_STUDENT','LISTENING_STUDENT','REVIEWING_COMMENT'].includes(st)){
+    log('指令',raw);return startDictation(t.replace(START_RE,''));
+  }
+  if(st==='REVIEWING_COMMENT'){
+    if(SAVE_RE.test(t)){log('指令',raw);return saveNext()}
+    if(READ_RE.test(t)){log('指令',raw);return readBack()}
+    if(CONT_RE.test(t)){log('指令',raw);return resume()}
+    if(POLISH_RE.test(t)){log('指令',raw);return polish()}
+    if(REFINE_RE.test(t)&&t.length<=24){log('指令',raw);return polish(t)}
+  }
+  if(st==='CONFIRMING_STUDENT'||st==='IDLE'){
+    if(READ_RE.test(t)){log('指令',raw);return readBack()}
+    if(SAVE_RE.test(t)&&cur()){log('指令',raw);return saveNext()}
+    if((POLISH_RE.test(t)||/^結束錄音$/.test(t))&&cur()?.draft.trim()){log('指令',raw);return polish()}
+  }
+  if(st==='LISTENING_STUDENT'&&START_RE.test(t)){log('指令',raw);speak('請先說座號');return}
+  log('未辨識',raw);
+  setHeard('未辨識的指令：'+raw);
+}
+
+function setState(s){S.fsm=s;render()}
+function selectSeat(n){
+  const r=S.seatMap[n];
+  if(!r){speak(`找不到 ${n} 號`);return}
+  cancelJob(true);
+  S.current=n;persist();setState('CONFIRMING_STUDENT');
+  document.querySelector(`[data-seat="${n}"]`)?.scrollIntoView({block:'nearest'});
+  speak(`已切換至 ${n} 號 ${r.name}`+(r.status==='done'?'，已完成':r.draft?'，有草稿':''));
+}
+function step(d){
+  const list=seats();if(!list.length){speak('尚未建立名單');return}
+  if(S.current==null)return selectSeat(list[0]);
+  const n=list[list.indexOf(S.current)+d];
+  if(n==null){speak(d>0?'已經是最後一位':'已經是第一位');return}
+  selectSeat(n);
+}
+function startDictation(rest){
+  const r=cur();
+  if(!r){setState('LISTENING_STUDENT');speak('請先說座號');return}
+  cancelJob(true);
+  setState('RECORDING_DICTATION');
+  if(rest)appendDraft(rest);
+  beep(880);
+  if(!micOn)micToggle(true);
+}
+function resume(){const r=cur();if(!r)return;cancelJob(true);setState('RECORDING_DICTATION');beep(880);if(!micOn)micToggle(true)}
+function appendDraft(text){
+  const r=cur();if(!r||!text)return;
+  (undo[S.current]=undo[S.current]||[]).push(r.draft.length);
+  r.draft=r.draft?r.draft.replace(/[，。\s]+$/,'')+'，'+text:text;
+  touch(r);persist();render();
+}
+function undoSeg(){
+  const r=cur(),u=undo[S.current];
+  if(!r||!u||!u.length){speak('沒有可以刪除的句子');return}
+  r.draft=r.draft.slice(0,u.pop());touch(r);persist();render();beep(440);
+}
+function doReset(){
+  const r=cur();if(!r)return;
+  cancelJob(false);
+  r.draft='';r.finalComment='';r.status='pending';undo[S.current]=[];
+  persistNow();setHeard('');setState('RECORDING_DICTATION');render();
+  speak('已清除，請重新口述',()=>{if(!micOn)micToggle(true)});
+}
+function readBack(){const r=cur();if(!r)return;const t=(r.finalComment||r.draft).trim();speak(t?t:'目前沒有內容')}
+function saveNext(){
+  const r=cur();if(!r)return;
+  cancelJob(true);
+  if(!r.finalComment.trim())r.finalComment=r.draft.trim();
+  if(!r.finalComment){speak('目前沒有內容可以存檔');return}
+  r.status='done';
+  setState('SAVING_NEXT');
+  const list=seats(),i=list.indexOf(S.current);
+  const nxt=list.slice(i+1).find(n=>S.seatMap[n].status!=='done')??list.find(n=>S.seatMap[n].status!=='done');
+  const msg=`已儲存 ${r.seatNo} 號 ${r.name}`;
+  if(nxt==null){persistNow();speak(msg+'。全班評語已全部完成',()=>setState('IDLE'));return}
+  S.current=nxt;persistNow();render();
+  speak(`${msg}。已切換至 ${nxt} 號 ${S.seatMap[nxt].name}`,()=>setState('CONFIRMING_STUDENT'));
+}
+function setTone(t){settings.tone=t;saveSettings();render()}
+
+/* ---------- AI 潤飾 ---------- */
+function cancelJob(restore){
+  if(!job)return;
+  const j=job;job=null;
+  if(restore&&S.seatMap[j.seat]){S.seatMap[j.seat].finalComment=j.prev;touch(S.seatMap[j.seat]);persist()}
+  j.ctl.abort();
+  if(S.fsm==='GENERATING_COMMENT')S.fsm='REVIEWING_COMMENT';
+}
+function buildPrompt(r,instr){
+  const sys=[
+    '你是一位資深的台灣國民中小學導師，擅長撰寫學期評語。請把教師的口述逐字稿改寫成一段學期評語。',
+    '規則：',
+    '1. 使用繁體中文與台灣教育現場用語。',
+    `2. 語氣風格：${settings.tone}，${TONES[settings.tone]}。`,
+    `3. 字數約 ${settings.len} 字，寫成一段，不分點、不加標題、不加引號。`,
+    '4. 只能根據口述內容撰寫，不得捏造口述中沒有的事蹟、成績或特質；可修正語音辨識造成的錯字、同音字與口語贅詞。',
+    settings.useName?`5. 以「${r.name}」稱呼學生。`:'5. 不要寫出學生姓名，以「該生」或省略主詞的方式書寫。',
+    '6. 只輸出評語本文。',
+    settings.extra.trim()?'補充要求：'+settings.extra.trim():''
+  ].filter(Boolean).join('\n');
+  const user=instr
+    ?`原始口述逐字稿：\n${r.draft}\n\n目前的評語：\n${r.finalComment}\n\n請依照這個要求修改評語：「${instr}」。只輸出修改後的評語。`
+    :`口述逐字稿：\n${r.draft}`;
+  return {sys,user};
+}
+async function streamLLM(sys,user,signal,onDelta){
+  const p=settings.provider,model=settings.models[p],key=keys[p];
+  let url,headers,body,pick;
+  if(p==='openai'){
+    url='https://api.openai.com/v1/chat/completions';
+    headers={'Content-Type':'application/json',Authorization:'Bearer '+key};
+    body={model,stream:true,messages:[{role:'system',content:sys},{role:'user',content:user}]};
+    pick=j=>j.choices?.[0]?.delta?.content;
+  }else if(p==='gemini'){
+    url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
+    headers={'Content-Type':'application/json','x-goog-api-key':key};
+    body={systemInstruction:{parts:[{text:sys}]},contents:[{role:'user',parts:[{text:user}]}]};
+    pick=j=>(j.candidates?.[0]?.content?.parts||[]).map(x=>x.text||'').join('');
+  }else{
+    url='https://api.anthropic.com/v1/messages';
+    headers={'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'};
+    body={model,max_tokens:1024,stream:true,system:sys,messages:[{role:'user',content:user}]};
+    pick=j=>j.type==='content_block_delta'?j.delta?.text:'';
+  }
+  const res=await fetch(url,{method:'POST',headers,body:JSON.stringify(body),signal});
+  if(!res.ok){let m='HTTP '+res.status;try{const j=await res.json();m+='：'+(j.error?.message||JSON.stringify(j).slice(0,160))}catch(e){}throw new Error(m)}
+  const rd=res.body.getReader(),dec=new TextDecoder();let buf='';
+  for(;;){
+    const {done,value}=await rd.read();if(done)break;
+    buf+=dec.decode(value,{stream:true});let i;
+    while((i=buf.indexOf('\n'))>=0){
+      const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
+      if(!line.startsWith('data:'))continue;
+      const d=line.slice(5).trim();if(!d||d==='[DONE]')continue;
+      try{const s=pick(JSON.parse(d));if(s)onDelta(s)}catch(e){}
+    }
+  }
+}
+async function polish(instr){
+  const r=cur();if(!r)return;
+  if(!r.draft.trim()&&!r.finalComment.trim()){speak('目前沒有口述內容');return}
+  if(!keys[settings.provider]){
+    if(!r.finalComment.trim())r.finalComment=r.draft.trim();
+    touch(r);persist();setState('REVIEWING_COMMENT');
+    speak(vault()?.items?.[settings.provider]?'AI 金鑰尚未解鎖，已先保留原始口述':'尚未設定 AI 金鑰，已先保留原始口述');
+    return;
+  }
+  cancelJob(true);
+  const {sys,user}=buildPrompt(r,instr);
+  const j=job={ctl:new AbortController(),seat:S.current,prev:r.finalComment};
+  r.finalComment='';setState('GENERATING_COMMENT');beep(660);
+  try{
+    await streamLLM(sys,user,j.ctl.signal,d=>{if(job!==j)return;r.finalComment+=d;syncBox('#final',r.finalComment)});
+    if(job!==j)return;
+    job=null;r.finalComment=r.finalComment.trim();
+    if(!r.finalComment)r.finalComment=j.prev;
+    touch(r);persist();setState('REVIEWING_COMMENT');
+    speak(settings.autoRead?'潤飾完成。'+r.finalComment:'潤飾完成，請說確認存檔，或說再精簡一點');
+  }catch(e){
+    if(e.name==='AbortError'||job!==j)return;
+    job=null;r.finalComment=j.prev;touch(r);persist();setState('REVIEWING_COMMENT');
+    toast('AI 潤飾失敗：'+e.message);speak('AI 潤飾失敗，請查看畫面訊息');
+  }
+}
+
+/* ---------- 金鑰加密（PBKDF2 + AES-GCM） ---------- */
+const enc=new TextEncoder(),dec=new TextDecoder();
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const LS='vsc.vault.v1';
+function vault(){try{return JSON.parse(localStorage.getItem(LS))}catch(e){return null}}
+async function derive(pass,salt){
+  const base=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+const decItem=(k,it)=>crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(it.iv)},k,unb64(it.ct)).then(b=>dec.decode(b));
+async function saveKey(p,apiKey,pass){
+  let v=vault();
+  if(!v||!v.salt)v={salt:b64(crypto.getRandomValues(new Uint8Array(16))),items:{}};
+  const k=await derive(pass,unb64(v.salt));
+  for(const q in v.items){if(q!==p)await decItem(k,v.items[q])}
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,enc.encode(apiKey));
+  v.items[p]={iv:b64(iv),ct:b64(ct)};
+  localStorage.setItem(LS,JSON.stringify(v));keys[p]=apiKey;
+}
+async function unlock(pass){
+  const v=vault();if(!v)return 0;
+  const k=await derive(pass,unb64(v.salt));let n=0;
+  for(const p in v.items){keys[p]=await decItem(k,v.items[p]);n++}
+  return n;
+}
+
+/* ---------- 畫面 ---------- */
+function syncBox(sel,val){const el=$(sel);if(document.activeElement!==el&&el.value!==val)el.value=val;else if(S.fsm==='GENERATING_COMMENT'&&sel==='#final')el.value=val}
+function setHeard(t,interim){const h=$('#heard');if(interim){h.innerHTML=t?'<b>聆聽中：</b>'+esc(t):(micOn?'請說指令或口述內容…':h.innerHTML)}else h.textContent=t}
+function render(){
+  $('#fsm').innerHTML=Object.keys(STATES).map(k=>`<li class="${k===S.fsm?'on':''}">${STATES[k]}</li>`).join('');
+  $('#stateTxt').textContent=STATES[S.fsm];
+  const mic=$('#mic');mic.classList.toggle('on',micOn&&!speaking);mic.classList.toggle('speak',micOn&&speaking);
+  $('#micDot').classList.toggle('on',micOn);
+  $('#micTxt').textContent=!micOn?'麥克風關閉':speaking?'播報中（暫停聆聽）':recActive?'聆聽中':'啟動中…';
+  const p=settings.provider;
+  $('#aiTxt').textContent=`AI：${PROVIDERS[p].label}・`+(keys[p]?'已解鎖':vault()?.items?.[p]?'待解鎖':'未設定');
+  const r=cur();
+  $('#who').innerHTML=r?`${r.seatNo} 號 ${esc(r.name)}<small>${STATUS[r.status]}</small>`:'尚未選擇學生';
+  $('#wTitle').textContent=r?`${r.seatNo} 號　${r.name}`:'請說座號，或從名單選擇學生';
+  syncBox('#draft',r?r.draft:'');syncBox('#final',r?r.finalComment:'');
+  $('#draft').disabled=$('#final').disabled=!r;
+  const list=seats(),done=list.filter(n=>S.seatMap[n].status==='done').length;
+  $('#prog').textContent=`${done} / ${list.length} 完成`;
+  $('#progBar').style.width=list.length?done/list.length*100+'%':'0';
+  $('#empty').classList.toggle('hidden',list.length>0);
+  $('#list').innerHTML=list.map(n=>{const s=S.seatMap[n];return `<li><button class="row ${n===S.current?'on':''}" data-seat="${n}"><span class="seat">${n}</span><span class="nm">${esc(s.name)}</span><span class="st st-${s.status}">${STATUS[s.status]}</span></button></li>`}).join('');
+  $('#toneSel').value=settings.tone;
+  const gen=S.fsm==='GENERATING_COMMENT';
+  for(const id of ['aStart','aPolish','aRead','aReset','aSave'])$('#'+id).disabled=!r;
+  $('#aStart').textContent=S.fsm==='RECORDING_DICTATION'?'錄音中…':'開始錄音';
+  $('#aPolish').textContent=gen?'潤飾中…':'結束並潤飾';
+  document.querySelectorAll('#chips button').forEach(b=>b.disabled=!r||!r.finalComment||gen);
+}
+const LOGS=[];
+function log(type,text){
+  LOGS.unshift({type,text,time:new Date().toLocaleTimeString('zh-TW',{hour12:false})});LOGS.length=Math.min(LOGS.length,10);
+  $('#log').innerHTML=LOGS.map(l=>`<li class="flex gap-2"><span class="lbl w-14 flex-none">${l.time.slice(0,5)}</span><span class="flex-none text-[13px] px-2 rounded-full border border-[color:var(--line)] ${l.type==='指令'?'bg-[color:var(--acc)] text-white border-transparent':''}">${l.type}</span><span class="break-words">${esc(l.text)}</span></li>`).join('');
+  if(type!=='未辨識')setHeard('「'+text+'」');
+}
+let toastT;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.remove('hidden');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hidden'),3600)}
+
+/* ---------- 名單編輯器 ---------- */
+let rows=[];
+function renderRows(){
+  $('#rCount').textContent=rows.filter(r=>r.name.trim()).length;
+  $('#rRows').innerHTML=rows.map((r,i)=>`<div class="grid grid-cols-[84px_minmax(0,1fr)_auto] gap-2"><input type="number" min="1" inputmode="numeric" aria-label="座號" value="${esc(r.seat)}" data-i="${i}" data-f="seat"><input aria-label="姓名" value="${esc(r.name)}" data-i="${i}" data-f="name" placeholder="姓名"><button class="btn" data-del="${i}" aria-label="刪除">刪除</button></div>`).join('')||'<p class="lbl m-0">清單是空的，請貼上名單或新增一列。</p>';
+}
+function parseRoster(text){
+  const out=[];
+  for(const line of String(text).split(/\r?\n/)){
+    const cells=line.split(/[,\t，;；]|\s+/).map(s=>s.replace(/^"|"$/g,'').trim()).filter(Boolean);
+    const si=cells.findIndex(c=>/^\d{1,3}$/.test(c));
+    if(si<0)continue;
+    const name=cells.slice(si+1).find(c=>!/^\d+$/.test(c));
+    if(name)out.push({seat:parseInt(cells[si],10),name});
+  }
+  return out;
+}
+function mergeRows(list){
+  if($('#rReplace').checked)rows=[];
+  for(const it of list){const ex=rows.find(r=>+r.seat===it.seat);if(ex)ex.name=it.name;else rows.push({seat:it.seat,name:it.name})}
+  rows.sort((a,b)=>a.seat-b.seat);renderRows();toast(`已加入 ${list.length} 位，記得按「儲存名單」`);
+}
+function openRoster(){rows=seats().map(n=>({seat:n,name:S.seatMap[n].name}));$('#paste').value='';renderRows();$('#dRoster').showModal()}
+function commitRoster(){
+  const clean=rows.map(r=>({seat:parseInt(r.seat,10),name:String(r.name).trim()})).filter(r=>r.name&&r.seat>0);
+  const dup=clean.map(r=>r.seat).filter((s,i,a)=>a.indexOf(s)!==i);
+  if(dup.length){toast('座號重複：'+[...new Set(dup)].join('、'));return}
+  const lost=seats().filter(n=>!clean.some(r=>r.seat===n)&&(S.seatMap[n].draft||S.seatMap[n].finalComment));
+  if(lost.length&&!confirm(`座號 ${lost.join('、')} 有評語資料，從名單移除後會一併刪除。確定嗎？`))return;
+  const m={};
+  for(const r of clean){const o=S.seatMap[r.seat];m[r.seat]={seatNo:r.seat,name:r.name,draft:o?.draft||'',finalComment:o?.finalComment||'',status:o?.status||'pending'}}
+  S.seatMap=m;if(S.current!=null&&!m[S.current])S.current=null;
+  persistNow();render();$('#dRoster').close();toast(`名單已儲存，共 ${clean.length} 位`);
+}
+async function readTextFile(f){
+  const buf=await f.arrayBuffer();
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){return new TextDecoder('big5').decode(buf)}
+}
+
+/* ---------- 匯出 ---------- */
+const today=()=>{const d=new Date();return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`};
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+function exportCsv(){
+  if(!seats().length)return toast('名單是空的');
+  const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const data=[['座號','姓名','狀態','定稿評語','原始逐字稿'],...seats().map(n=>{const r=S.seatMap[n];return [n,r.name,STATUS[r.status],r.finalComment,r.draft]})];
+  download(new Blob(['﻿'+data.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),`學期評語_${today()}.csv`);
+}
+function exportXlsx(){
+  if(!seats().length)return toast('名單是空的');
+  if(!window.XLSX)return toast('Excel 函式庫未載入，請確認網路連線後重新整理');
+  const wb=XLSX.utils.book_new();
+  const mk=(name,head,rowsData,cols,longCol,perLine)=>{
+    const ws=XLSX.utils.aoa_to_sheet([head,...rowsData]);
+    ws['!cols']=cols.map(w=>({wch:w}));
+    ws['!rows']=[{hpt:22},...rowsData.map(r=>({hpt:Math.max(1,Math.ceil(String(r[longCol]||'').length/perLine))*17+6}))];
+    for(const k in ws){if(k[0]==='!')continue;const head=/^[A-Z]+1$/.test(k);
+      ws[k].s={alignment:{wrapText:true,vertical:'top'},font:{name:'Microsoft JhengHei',sz:12,bold:head},...(head?{fill:{fgColor:{rgb:'E9EAEC'}}}:{})}}
+    XLSX.utils.book_append_sheet(wb,ws,name);
+  };
+  const list=seats().map(n=>S.seatMap[n]);
+  mk('學期評語總表',['座號','姓名','狀態','定稿評語'],list.map(r=>[r.seatNo,r.name,STATUS[r.status],r.finalComment]),[6,12,8,72],3,34);
+  mk('原始口述備查',['座號','姓名','原始逐字稿'],list.map(r=>[r.seatNo,r.name,r.draft]),[6,12,80],2,38);
+  XLSX.writeFile(wb,`學期評語_${today()}.xlsx`);
+}
+async function copyAll(){
+  if(!seats().length)return toast('名單是空的');
+  const mode=document.querySelector('input[name=cp]:checked').value;
+  const text=seats().map(n=>{const r=S.seatMap[n];const c=(r.finalComment||'').replace(/\s*\n+\s*/g,'');return mode==='full'?`${n}\t${r.name}\t${c}`:c}).join('\n');
+  try{await navigator.clipboard.writeText(text)}catch(e){const ta=document.createElement('textarea');ta.value=text;document.body.append(ta);ta.select();document.execCommand('copy');ta.remove()}
+  const done=seats().filter(n=>S.seatMap[n].finalComment.trim()).length;
+  toast(`已複製 ${seats().length} 行（${done} 位有定稿評語）`);
+}
+function exportJson(){
+  download(new Blob([JSON.stringify({app:'全語音學期評語工具',version:1,exportedAt:new Date().toISOString(),seatMap:S.seatMap,current:S.current,settings},null,2)],{type:'application/json'}),`學期評語備份_${today()}.json`);
+}
+async function importJson(f){
+  try{
+    const o=JSON.parse(await readTextFile(f));
+    if(!o||typeof o.seatMap!=='object')throw new Error('檔案格式不符');
+    if(seats().length&&!confirm('還原會覆蓋目前的名單與評語，確定嗎？'))return;
+    const m={};
+    for(const k in o.seatMap){const r=o.seatMap[k];const n=parseInt(r.seatNo??k,10);if(!n||!r.name)continue;
+      m[n]={seatNo:n,name:String(r.name),draft:String(r.draft||''),finalComment:String(r.finalComment||''),status:['pending','draft','done'].includes(r.status)?r.status:'pending'}}
+    S.seatMap=m;S.current=m[o.current]?+o.current:null;
+    if(o.settings){const {provider,models,tone,len,useName,autoRead,extra,rate}=o.settings;Object.assign(settings,JSON.parse(JSON.stringify({provider,models,tone,len,useName,autoRead,extra,rate})));if(!PROVIDERS[settings.provider])settings.provider='openai';saveSettings()}
+    persistNow();setState('IDLE');toast(`已還原 ${Object.keys(m).length} 位學生資料`);$('#dExport').close();
+  }catch(e){toast('匯入失敗：'+e.message)}
+}
+
+/* ---------- 設定面板 ---------- */
+function renderSettings(){
+  const p=settings.provider;
+  $('#sProv').value=p;$('#sModel').value=settings.models[p];
+  $('#sLen').value=settings.len;$('#sRate').value=settings.rate;
+  $('#sName').checked=settings.useName;$('#sAuto').checked=settings.autoRead;$('#sExtra').value=settings.extra;
+  const v=vault();
+  $('#sStatus').innerHTML=Object.keys(PROVIDERS).map(k=>`<div class="flex gap-2"><span class="w-40">${PROVIDERS[k].label}</span><span class="${keys[k]?'font-semibold':'text-[color:var(--mute)]'}">${keys[k]?'已解鎖，可使用':v?.items?.[k]?'已加密儲存（待解鎖）':'未設定'}</span></div>`).join('');
+  $('#sUnlock').disabled=!v||!Object.keys(v.items||{}).length;
+}
+
+/* ---------- 事件綁定 ---------- */
+$('#sProv').innerHTML=Object.entries(PROVIDERS).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('');
+$('#toneSel').innerHTML=Object.keys(TONES).map(t=>`<option>${t}</option>`).join('');
+$('#chips').innerHTML=REFINES.map(t=>`<button class="btn" style="min-height:40px" data-refine="${t}">${t}</button>`).join('');
+$('#cmds').innerHTML=CMDS.map(([a,b])=>`<div class="grid sm:grid-cols-[88px_minmax(0,1fr)] gap-x-3"><span class="font-semibold">${a}</span><span class="text-[color:var(--mute)]">${b}</span></div>`).join('');
+
+$('#mic').onclick=()=>micToggle();
+$('#bRoster').onclick=$('#bRoster2').onclick=openRoster;
+$('#bSettings').onclick=()=>{renderSettings();$('#dSettings').showModal()};
+$('#bExport').onclick=()=>$('#dExport').showModal();
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('#bDemo').onclick=()=>{rows=[[1,'王小明'],[2,'林怡君'],[3,'陳柏翰'],[4,'張雅婷'],[5,'李承恩']].map(([seat,name])=>({seat,name}));commitRoster()};
+
+$('#list').onclick=e=>{const b=e.target.closest('[data-seat]');if(!b)return;const n=+b.dataset.seat;cancelJob(true);S.current=n;persist();setState('CONFIRMING_STUDENT');if(micOn)speak(`已切換至 ${n} 號 ${S.seatMap[n].name}`)};
+$('#draft').oninput=e=>{const r=cur();if(!r)return;r.draft=e.target.value;undo[S.current]=[];touch(r);persist();render()};
+$('#final').oninput=e=>{const r=cur();if(!r)return;if(job)cancelJob(false);r.finalComment=e.target.value;touch(r);persist();render()};
+$('#toneSel').onchange=e=>setTone(e.target.value);
+$('#aStart').onclick=()=>startDictation('');
+$('#aPolish').onclick=()=>polish();
+$('#aRead').onclick=readBack;
+$('#aReset').onclick=doReset;
+$('#aSave').onclick=saveNext;
+$('#chips').onclick=e=>{const b=e.target.closest('[data-refine]');if(b)polish(b.dataset.refine)};
+
+$('#rParse').onclick=()=>{const l=parseRoster($('#paste').value);if(!l.length)return toast('沒有讀到「座號, 姓名」格式的資料');mergeRows(l);$('#paste').value=''};
+$('#rFile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    let text;
+    if(/\.xlsx?$/i.test(f.name)){if(!window.XLSX)return toast('Excel 函式庫未載入');const wb=XLSX.read(await f.arrayBuffer());text=XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]])}
+    else text=await readTextFile(f);
+    const l=parseRoster(text);if(!l.length)return toast('檔案中沒有讀到座號與姓名');mergeRows(l);
+  }catch(err){toast('讀取失敗：'+err.message)}
+};
+$('#rAdd').onclick=()=>{const max=rows.reduce((m,r)=>Math.max(m,+r.seat||0),0);rows.push({seat:max+1,name:''});renderRows();$('#rRows').lastElementChild?.querySelector('[data-f=name]')?.focus()};
+$('#rRows').oninput=e=>{const i=e.target.dataset.i;if(i==null)return;rows[i][e.target.dataset.f]=e.target.value;$('#rCount').textContent=rows.filter(r=>String(r.name).trim()).length};
+$('#rRows').onclick=e=>{const d=e.target.closest('[data-del]');if(!d)return;rows.splice(+d.dataset.del,1);renderRows()};
+$('#rSave').onclick=commitRoster;
+
+$('#sProv').onchange=e=>{settings.provider=e.target.value;saveSettings();renderSettings();render()};
+$('#sModel').onchange=e=>{settings.models[settings.provider]=e.target.value.trim()||PROVIDERS[settings.provider].model;saveSettings()};
+$('#sLen').onchange=e=>{settings.len=e.target.value;saveSettings()};
+$('#sRate').onchange=e=>{settings.rate=+e.target.value;saveSettings()};
+$('#sName').onchange=e=>{settings.useName=e.target.checked;saveSettings()};
+$('#sAuto').onchange=e=>{settings.autoRead=e.target.checked;saveSettings()};
+$('#sExtra').onchange=e=>{settings.extra=e.target.value;saveSettings()};
+$('#sSaveKey').onclick=async()=>{
+  const k=$('#sKey').value.trim(),p=$('#sPass').value;
+  if(!k)return toast('請先貼上 API 金鑰');if(p.length<4)return toast('解鎖密語至少 4 個字');
+  try{await saveKey(settings.provider,k,p);$('#sKey').value='';toast('金鑰已加密儲存並解鎖');renderSettings();render()}
+  catch(e){toast('密語與先前儲存的金鑰不符')}
+};
+$('#sUnlock').onclick=async()=>{
+  const p=$('#sPass').value;if(!p)return toast('請輸入解鎖密語');
+  try{const n=await unlock(p);toast(`已解鎖 ${n} 組金鑰`);setHeard(micOn?'':'按下麥克風（或空白鍵）開始，再說「三號」選擇學生。');renderSettings();render()}catch(e){toast('密語錯誤，無法解鎖')}
+};
+$('#sClear').onclick=()=>{if(!confirm('確定清除這台電腦上儲存的所有 API 金鑰？'))return;localStorage.removeItem(LS);for(const k in keys)delete keys[k];renderSettings();render();toast('已清除金鑰')};
+
+$('#eCsv').onclick=exportCsv;$('#eXlsx').onclick=exportXlsx;$('#eCopy').onclick=copyAll;$('#eJson').onclick=exportJson;
+$('#eJsonIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importJson(f)};
+
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input,textarea,select,dialog')||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.code==='Space'){e.preventDefault();micToggle()}
+  else if(e.key==='Escape'&&speaking){speechSynthesis.cancel();speakSeq++;speaking=false;render();if(micOn)startRec()}
+});
+window.addEventListener('beforeunload',()=>persistNow());
+
+/* ---------- 啟動 ---------- */
+(async()=>{
+  await idb.open();
+  const st=await idb.get('state');
+  if(st&&st.seatMap){S.seatMap=st.seatMap;S.current=st.seatMap[st.current]?st.current:null}
+  const se=await idb.get('settings');
+  if(se){Object.assign(settings,se,{models:{...settings.models,...(se.models||{})}});if(!PROVIDERS[settings.provider])settings.provider='openai'}
+  render();
+  if(vault()?.items&&Object.keys(vault().items).length)setHeard('API 金鑰已加密儲存：請到「AI 設定」輸入密語解鎖。');
+})();
+render();
+}
+</script>
+</body>
+</html>
